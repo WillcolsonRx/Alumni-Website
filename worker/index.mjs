@@ -1,3 +1,5 @@
+import { connect } from "cloudflare:sockets";
+import { sendGmailReceipt } from "./smtp.mjs";
 import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES } from "../lib/registration.mjs";
 
 const referencePattern = /^[a-f0-9]{32}$/;
@@ -51,33 +53,17 @@ function imageType(bytes) {
 }
 
 async function sendReceipt(env, email, reference) {
-  if (!env.RESEND_API_KEY || !env.REGISTRATION_EMAIL_FROM) return;
-
-  const statusUrl = "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev/#membership";
+  const password = env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, "");
+  if (!password) return;
   try {
-    const result = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        "Content-Type": "application/json",
-        "Idempotency-Key": `alumni-registration/${reference}`,
-      },
-      body: JSON.stringify({
-        from: env.REGISTRATION_EMAIL_FROM,
-        to: [email],
-        subject: "NIPER Raebareli alumni registration received",
-        text: [
-          "We received your NIPER Raebareli Alumni Association registration.",
-          `Your registration is pending until staff verify your ${FEE_LABEL} payment.`,
-          `Your private registration reference is ${reference}. Keep it for your records.`,
-          `To check your status, enter the reference at ${statusUrl}`,
-        ].join("\n\n"),
-      }),
-      signal: AbortSignal.timeout(10_000),
+    const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
+    void socket.closed.catch(() => {});
+    await sendGmailReceipt(socket, {
+      email, password, reference, fee: FEE_LABEL,
+      statusUrl: `${env.VERCEL_ORIGIN || "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev"}/#membership`,
     });
-    if (!result.ok) console.error("Registration receipt email rejected", result.status);
   } catch {
-    console.error("Registration receipt email request failed");
+    console.error("Registration receipt email failed");
   }
 }
 

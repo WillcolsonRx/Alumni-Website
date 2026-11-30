@@ -61,23 +61,18 @@ domain. Use the Cloudflare URL for registration until that check passes.
 
 ## Registration receipt email
 
-The Worker uses [Resend](https://resend.com/docs/dashboard/domains/introduction)
-to send a receipt after it saves a new registration. The receipt includes the
-private status reference and explains that staff payment verification is pending.
+The Worker sends a receipt through Gmail SMTP over TLS on port 465 using
+`alumni@niperrbl.ac.in`. The receipt includes the private status reference and
+explains that staff payment verification is pending.
 
-Verify a sending domain in Resend and create a sending API key. Set the following
-Worker secrets using the Cloudflare dashboard or Wrangler:
+Create an app password in the Google account for that mailbox, then save it as
+the Worker secret `GMAIL_SMTP_APP_PASSWORD` in Cloudflare, or run:
 
 ```sh
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put REGISTRATION_EMAIL_FROM
+npx wrangler secret put GMAIL_SMTP_APP_PASSWORD
 ```
 
-For the sender, enter an address on the verified domain, optionally in the format
-`NIPER Raebareli Alumni Association <registrations@example.org>`. Both settings
-are required to enable email. The Worker saves registrations even when email is
-disabled or the provider rejects a send. Delivery failures appear in Worker
-logs and the email provider dashboard.
+Registrations are saved even if email is disabled or SMTP fails.
 
 ## Staff portal
 
