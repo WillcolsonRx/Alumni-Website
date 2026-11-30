@@ -3,6 +3,13 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "out",
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "https://niper-raebareli-alumni-admin.niper-raebareli-alumni.workers.dev/",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/registrations",
