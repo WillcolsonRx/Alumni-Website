@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { connect } from "cloudflare:sockets";
 import { sendGmailReceipt } from "./smtp.mjs";
 import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES, REFERENCE_PATTERN } from "../lib/registration.mjs";
@@ -51,18 +52,33 @@ function imageType(bytes) {
   return null;
 }
 
-async function sendReceipt(env, email, name, reference) {
+async function sendReceipt(env, reference, status) {
   const password = env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, "");
-  if (!password) return;
-  try {
-    const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
-    void socket.closed.catch(() => {});
-    await sendGmailReceipt(socket, {
-      email, password, name, reference, fee: FEE_LABEL,
-      statusUrl: `${env.VERCEL_ORIGIN || "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev"}/#membership`,
-    });
-  } catch {
-    console.error("Registration receipt email failed");
+  if (!password) throw new Error("SMTP password unavailable");
+
+  const candidate = await env.REGISTRATIONS.withSession("first-primary")
+    .prepare("SELECT * FROM registrations WHERE reference = ? AND status = ?")
+    .bind(reference, status).first();
+  if (!candidate) throw new Error("Registration unavailable for receipt");
+  const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
+  void socket.closed.catch(() => {});
+  await sendGmailReceipt(socket, {
+    email: candidate.email, name: candidate.name, password, reference, candidate,
+    fee: `₹${(candidate.amount_paise / 100).toLocaleString("en-IN")}`,
+    statusUrl: `${env.VERCEL_ORIGIN || "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev"}/#membership`,
+  });
+}
+
+export class FeeReceipts extends WorkerEntrypoint {
+  async sendVerified(reference) {
+    if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference)) return false;
+    try {
+      await sendReceipt(this.env, reference, "verified");
+      return true;
+    } catch {
+      console.error("Verified fee receipt email failed");
+      return false;
+    }
   }
 }
 
@@ -134,7 +150,7 @@ async function register(data, env, ctx) {
     return response("Check your gender and NIPER academic details. Admission year must be on or before graduation year.", 400);
   }
   if (!(photo instanceof File) || !photo.size || photo.size > MAX_PROFILE_PHOTO_BYTES) {
-    return response("Upload a recent profile photo as PNG or JPEG, up to 2 MB.", 400);
+    return response("Upload a recent profile photo as PNG or JPEG, up to 1 MB.", 400);
   }
   const photoBytes = await photo.arrayBuffer();
   const photoType = imageType(new Uint8Array(photoBytes, 0, Math.min(photoBytes.byteLength, 8)));
@@ -165,7 +181,7 @@ async function register(data, env, ctx) {
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
     gender, photoKey, department, enrollment, admissionYear, thesis).run();
   if (result.meta.changes === 1) {
-    ctx.waitUntil(sendReceipt(env, email, name, reference));
+    ctx.waitUntil(sendReceipt(env, reference, "pending").catch(() => console.error("Registration receipt email failed")));
     return response(statuses.pending, 201, { reference });
   }
 

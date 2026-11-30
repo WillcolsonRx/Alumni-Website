@@ -5,6 +5,11 @@
   "compatibility_date": "2026-11-26",
   "workers_dev": true,
   "preview_urls": false,
+  "services": [{
+    "binding": "FEE_RECEIPTS",
+    "service": "niper-raebareli-alumni",
+    "entrypoint": "FeeReceipts"
+  }],
   "d1_databases": [{
     "binding": "REGISTRATIONS",
     "database_name": "niper-alumni-registrations",

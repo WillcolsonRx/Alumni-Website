@@ -3,7 +3,7 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
-import { createReference, displayReference, FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS } from "@/lib/registration.mjs";
+import { createReference, displayReference, FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES } from "@/lib/registration.mjs";
 import { Button } from "@/components/ui/button";
 
 const steps = ["Personal", "Academic", "Professional", "Payment"];
@@ -112,7 +112,12 @@ export function Membership() {
               </select></label>
               <label>Current city<input name="city" autoComplete="address-level2" maxLength={120} required /></label>
               <label>Current country<input name="country" autoComplete="country-name" maxLength={120} required /></label>
-              <label className="form-wide">Recent profile photo<input name="profile_photo" type="file" accept="image/png,image/jpeg" required aria-describedby="profile-photo-help" /><small id="profile-photo-help">PNG or JPEG, up to 2 MB. Visible to authorized staff only.</small></label>
+              <label className="form-wide">Recent profile photo<input name="profile_photo" onChange={(event) => {
+                const input = event.currentTarget;
+                const tooLarge = (input.files?.[0]?.size ?? 0) > MAX_PROFILE_PHOTO_BYTES;
+                input.setCustomValidity(tooLarge ? "Choose a profile photo up to 1 MB." : "");
+                if (tooLarge) input.reportValidity();
+              }} type="file" accept="image/png,image/jpeg" required aria-describedby="profile-photo-help" /><small id="profile-photo-help">PNG or JPEG, up to 1 MB. Visible to authorized staff only.</small></label>
               </div>
             </div>
             <div hidden={step !== 1} data-step="1">
