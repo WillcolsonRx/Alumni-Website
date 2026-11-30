@@ -1,3 +1,5 @@
+import { displayReference } from "../lib/registration.mjs";
+
 const labels = { pending: "Pending", verified: "Verified", declined: "Declined" };
 const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const escape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => entities[character]);
@@ -31,7 +33,7 @@ function registration(row) {
       ${row.enrollment_number ? `<small>Enrollment or roll number</small>${escape(row.enrollment_number)}` : ""}
       ${row.admission_year ? `<small>Year of admission</small>${escape(row.admission_year)}` : ""}
       ${row.thesis_title ? `<small>Thesis or dissertation</small>${escape(row.thesis_title)}` : ""}
-      <small>Registration reference</small><code>${reference}</code>
+      <small>Registration reference</small><code>${escape(displayReference(row.reference))}</code>
       ${row.status === "pending" ? `<form method="post" action="/review" class="review">
         <input type="hidden" name="reference" value="${reference}">
         <label><input type="checkbox" name="confirm" required> I checked the screenshot and bank records.</label>

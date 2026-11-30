@@ -3,12 +3,12 @@
 import { startTransition, useActionState, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowRight } from "lucide-react";
-import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS } from "@/lib/registration.mjs";
+import { createReference, displayReference, FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS } from "@/lib/registration.mjs";
 import { Button } from "@/components/ui/button";
 
 const steps = ["Personal", "Academic", "Professional", "Payment"];
 
-type Result = { message: string; reference?: string };
+type Result = { message: string; reference?: string; retryReference?: boolean };
 
 async function send(path: string, body: FormData): Promise<Result> {
   try {
@@ -24,7 +24,11 @@ export function Membership() {
   const stepHeading = useRef<HTMLHeadingElement>(null);
   const privateReference = useRef("");
   const [application, submit, submitting] = useActionState(async (_previous: Result, form: FormData) => {
-    privateReference.current ||= crypto.randomUUID().replaceAll("-", "");
+    privateReference.current ||= createReference();
+    form.set("reference", privateReference.current);
+    const result = await send("/api/registrations", form);
+    if (!result.retryReference) return result;
+    privateReference.current = createReference();
     form.set("reference", privateReference.current);
     return send("/api/registrations", form);
   }, { message: "" });
@@ -57,7 +61,7 @@ export function Membership() {
           <form action={lookup} className="status-form">
             <label htmlFor="reference">Check your registration</label>
             <div>
-              <input id="reference" name="reference" placeholder="Private reference" required minLength={32} maxLength={32} spellCheck={false} />
+              <input id="reference" name="reference" placeholder="Private reference" required minLength={8} maxLength={32} autoCapitalize="characters" spellCheck={false} />
               <Button variant="outline" disabled={checking}>{checking ? "Checking…" : "Check status"}</Button>
             </div>
             <p role="status">{status.message}</p>
@@ -147,7 +151,7 @@ export function Membership() {
           </fieldset>}
           <div className="form-feedback" role="status">
             {application.message && <p>{application.message}</p>}
-            {application.reference && <p>Save your private reference to check your status. <code>{application.reference}</code></p>}
+            {application.reference && <p>Save your private reference to check your status. <code>{displayReference(application.reference)}</code></p>}
           </div>
         </form>
       </div>

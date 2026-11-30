@@ -1,3 +1,5 @@
+import { displayReference } from "../lib/registration.mjs";
+
 const sender = "alumni@niperrbl.ac.in";
 const encoder = new TextEncoder();
 
@@ -5,7 +7,49 @@ function base64(text) {
   return btoa(String.fromCharCode(...encoder.encode(text)));
 }
 
-export async function sendGmailReceipt(socket, { email, password, reference, fee, statusUrl }) {
+function encodeSubject(subject) {
+  const words = [];
+  let chunk = "";
+  for (const character of subject) {
+    if (encoder.encode(chunk + character).length > 42) {
+      words.push(`=?UTF-8?B?${base64(chunk)}?=`);
+      chunk = "";
+    }
+    chunk += character;
+  }
+  words.push(`=?UTF-8?B?${base64(chunk)}?=`);
+  return words.join("\r\n ");
+}
+
+const entities = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
+const escape = (text) => text.replace(/[&<>"']/g, (character) => entities[character]);
+
+function receiptHtml({ name, code, fee, statusUrl }) {
+  const logo = new URL("/institute/niper-emblem.png", statusUrl).href;
+  return `<!doctype html><html lang="en"><body style="margin:0;background:#edf3fa;color:#172841;font-family:Arial,sans-serif">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#edf3fa"><tr><td align="center" style="padding:28px 12px">
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background:#fff;border:1px solid #dce5ef;border-radius:16px;overflow:hidden">
+<tr><td style="padding:22px 26px;border-top:5px solid #167d98;border-bottom:1px solid #dce5ef">
+<table role="presentation" cellspacing="0" cellpadding="0"><tr><td style="padding-right:14px"><img src="${escape(logo)}" width="52" alt="NIPER Raebareli emblem" style="display:block;height:auto"></td>
+<td style="font-size:15px;line-height:1.45;font-weight:bold;color:#10294e">NIPER Raebareli<br>Alumni Association</td></tr></table>
+</td></tr>
+<tr><td style="padding:25px 26px 30px;font-size:15px;line-height:1.6">
+<p style="margin:0 0 10px"><span style="display:inline-block;background:#fff0ca;color:#704900;border-radius:16px;padding:3px 10px;font-size:12px;font-weight:bold">Pending payment verification</span></p>
+<h1 style="margin:0 0 14px;color:#10294e;font-size:27px;line-height:1.2">Registration received</h1>
+<p style="margin:0 0 12px">Hello ${escape(name)},</p>
+<p style="margin:0 0 18px">Your alumni registration has been received. Our team will verify your ${escape(fee)} payment and update your registration status.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f1f6fb;border:1px solid #dce5ef;border-radius:10px"><tr><td style="padding:12px 16px">
+<div style="font-size:13px;color:#465e7a">Private registration reference</div>
+<div style="font:bold 22px/1.6 monospace;color:#10294e;letter-spacing:2px;overflow-wrap:anywhere">${escape(code)}</div>
+<div style="font-size:13px;color:#465e7a">Keep this code for your records.</div>
+</td></tr></table>
+<p style="margin:22px 0 0"><a href="${escape(statusUrl)}" style="display:inline-block;background:#124b78;color:#fff;text-decoration:none;border-radius:8px;padding:11px 17px;font-weight:bold">Check registration status</a></p>
+</td></tr>
+<tr><td style="padding:14px 26px;border-top:1px solid #dce5ef;color:#465e7a;font-size:13px">Questions? Reply to this email or contact <a href="mailto:${sender}" style="color:#124b78">${sender}</a>.</td></tr>
+</table></td></tr></table></body></html>`;
+}
+
+export async function sendGmailReceipt(socket, { email, password, name, reference, fee, statusUrl }) {
   const timeout = setTimeout(() => {
     void socket.close().catch(() => {});
   }, 15000);
@@ -50,23 +94,35 @@ export async function sendGmailReceipt(socket, { email, password, reference, fee
     await command(`RCPT TO:<${email}>`, [250, 251], "recipient");
     await command("DATA", [354], "DATA");
 
+    const code = displayReference(reference);
+    const subject = `${name.replace(/\s+/g, " ")} || Alumni registration received`;
     const body = [
+      `Hello ${name},`,
       "We received your NIPER Raebareli Alumni Association registration.",
       `Your registration is pending until staff verify your ${fee} payment.`,
-      `Your private registration reference is ${reference}. Keep it for your records.`,
+      `Your private registration reference is ${code}. Keep it for your records.`,
       `To check your status, enter the reference at ${statusUrl}`,
     ].join("\r\n\r\n");
+    const boundary = `niper-receipt-${reference}`;
+    const parts = [["text/plain", body], ["text/html", receiptHtml({ name, code, fee, statusUrl })]];
     const message = [
       `From: NIPER Raebareli Alumni Association <${sender}>`,
       `To: <${email}>`,
-      "Subject: NIPER Raebareli alumni registration received",
+      `Subject: ${encodeSubject(subject)}`,
       `Date: ${new Date().toUTCString()}`,
       `Message-ID: <registration-${reference}@niperrbl.ac.in>`,
       "MIME-Version: 1.0",
-      "Content-Type: text/plain; charset=UTF-8",
-      "Content-Transfer-Encoding: base64",
+      `Content-Type: multipart/alternative; boundary="${boundary}"`,
       "",
-      base64(body).match(/.{1,76}/g).join("\r\n"),
+      ...parts.flatMap(([type, content]) => [
+        `--${boundary}`,
+        `Content-Type: ${type}; charset=UTF-8`,
+        "Content-Transfer-Encoding: base64",
+        "",
+        base64(content).match(/.{1,76}/g).join("\r\n"),
+        "",
+      ]),
+      `--${boundary}--`,
       ".",
     ].join("\r\n");
     await command(message, [250], "message acceptance");

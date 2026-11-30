@@ -1,8 +1,7 @@
 import { connect } from "cloudflare:sockets";
 import { sendGmailReceipt } from "./smtp.mjs";
-import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES } from "../lib/registration.mjs";
+import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES, REFERENCE_PATTERN } from "../lib/registration.mjs";
 
-const referencePattern = /^[a-f0-9]{32}$/;
 const statuses = {
   pending: "Your registration is pending staff payment verification.",
   verified: "Staff verified your payment. Your registration is confirmed.",
@@ -52,14 +51,14 @@ function imageType(bytes) {
   return null;
 }
 
-async function sendReceipt(env, email, reference) {
+async function sendReceipt(env, email, name, reference) {
   const password = env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, "");
   if (!password) return;
   try {
     const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
     void socket.closed.catch(() => {});
     await sendGmailReceipt(socket, {
-      email, password, reference, fee: FEE_LABEL,
+      email, password, name, reference, fee: FEE_LABEL,
       statusUrl: `${env.VERCEL_ORIGIN || "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev"}/#membership`,
     });
   } catch {
@@ -68,7 +67,7 @@ async function sendReceipt(env, email, reference) {
 }
 
 async function register(data, env, ctx) {
-  const reference = field(data, "reference");
+  const reference = field(data, "reference").toLowerCase();
   const name = field(data, "name");
   const email = field(data, "email").toLowerCase();
   const programme = field(data, "programme");
@@ -83,7 +82,7 @@ async function register(data, env, ctx) {
   const linkedinUrl = field(data, "linkedin_url");
   const industry = field(data, "industry");
 
-  if (!referencePattern.test(reference) || name.length < 2 || name.length > 120 ||
+  if (!REFERENCE_PATTERN.test(reference) || name.length < 2 || name.length > 120 ||
       email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       programme.length < 2 || programme.length > 120 || !Number.isInteger(year) ||
       year < 2008 || year > new Date().getUTCFullYear() || field(data, "consent") !== "on" ||
@@ -166,13 +165,16 @@ async function register(data, env, ctx) {
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
     gender, photoKey, department, enrollment, admissionYear, thesis).run();
   if (result.meta.changes === 1) {
-    ctx.waitUntil(sendReceipt(env, email, reference));
+    ctx.waitUntil(sendReceipt(env, email, name, reference));
     return response(statuses.pending, 201, { reference });
   }
 
   ctx.waitUntil(cleanUploads());
   const existingAfterInsert = await findExisting();
   if (existingAfterInsert) return response(statuses[existingAfterInsert.status], 200, { reference });
+  if (await db.prepare("SELECT 1 FROM registrations WHERE reference = ?").bind(reference).first()) {
+    return response("Please try submitting again to generate a new reference.", 409, { retryReference: true });
+  }
   return response("A registration already uses these details. Use your private reference or contact the association.", 409);
 }
 
@@ -199,7 +201,7 @@ const worker = {
       if (registration) return await register(form, env, ctx);
 
       const reference = field(form, "reference").toLowerCase();
-      if (!referencePattern.test(reference)) return response("Enter your 32-character private reference.", 400);
+      if (!REFERENCE_PATTERN.test(reference)) return response("Enter your 8-character private reference or your original 32-character reference.", 400);
       const row = await env.REGISTRATIONS.withSession("first-primary")
         .prepare("SELECT status FROM registrations WHERE reference = ?").bind(reference).first();
       return row ? response(statuses[row.status]) : response("No registration matches that reference.", 404);

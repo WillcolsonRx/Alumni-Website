@@ -1,6 +1,6 @@
 import { dashboard } from "./view.mjs";
 
-const referencePattern = /^[a-f0-9]{32}$/;
+import { REFERENCE_PATTERN } from "../lib/registration.mjs";
 const statuses = ["pending", "verified", "declined"];
 const pageSize = 25;
 const headers = {
@@ -38,8 +38,8 @@ export default {
     const url = new URL(request.url);
     const db = env.REGISTRATIONS.withSession("first-primary");
     try {
-      const proof = url.pathname.match(/^\/(proof|photo)\/([a-f0-9]{32})$/);
-      if (request.method === "GET" && proof) {
+      const proof = url.pathname.match(/^\/(proof|photo)\/([a-z0-9]+)$/);
+      if (request.method === "GET" && proof && REFERENCE_PATTERN.test(proof[2])) {
         const row = await db.prepare("SELECT screenshot_key, profile_photo_key FROM registrations WHERE reference = ?")
           .bind(proof[2]).first();
         const key = proof[1] === "photo" ? row?.profile_photo_key : row?.screenshot_key;
@@ -57,7 +57,7 @@ export default {
         const form = await request.formData();
         const reference = form.get("reference");
         const status = form.get("status");
-        if (typeof reference !== "string" || !referencePattern.test(reference) ||
+        if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference) ||
             !["verified", "declined"].includes(status) || form.get("confirm") !== "on") {
           return response("Invalid review decision.", 400);
         }
