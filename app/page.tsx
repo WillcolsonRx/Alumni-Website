@@ -1,11 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowDown, ArrowRight, ArrowUpRight, HeartHandshake, Mail } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight } from "lucide-react";
 import { NeuralBackground } from "@/components/neural-background";
 import { Membership } from "@/components/membership";
 import { Button } from "@/components/ui/button";
-
-const contactUrl = "mailto:alumni@niperrbl.ac.in";
 
 export default function Home() {
   return (
@@ -20,7 +18,6 @@ export default function Home() {
           <nav aria-label="Main navigation">
             <a href="#community">Community</a>
             <a href="#membership">Membership</a>
-            <a href="#giving">Giving</a>
           </nav>
           <Button asChild className="header-join"><a href="#membership">Membership <ArrowUpRight aria-hidden="true" /></a></Button>
         </div>
@@ -46,14 +43,10 @@ export default function Home() {
             <h2 id="community-title">Connections beyond campus.</h2>
             <p>Reconnect with your cohort and stay in touch with the NIPER-Raebareli Alumni Association.</p>
           </div>
-          <div className="community-links">
-            <a href={contactUrl}><Mail aria-hidden="true" /><span>Contact the association<small>alumni@niperrbl.ac.in</small></span><ArrowUpRight aria-hidden="true" /></a>
-            <a id="giving" href={contactUrl}><HeartHandshake aria-hidden="true" /><span>Support the association<small>Ask about giving</small></span><ArrowUpRight aria-hidden="true" /></a>
-          </div>
         </section>
         <Membership />
       </main>
-      <footer><div className="shell footer-inner"><span><Image className="footer-mark" src="/institute/niper-emblem.png" alt="" width={29} height={33} /> NIPER-Raebareli Alumni Association</span><a href={contactUrl}>alumni@niperrbl.ac.in</a></div></footer>
+      <footer><div className="shell footer-inner"><span><Image className="footer-mark" src="/institute/niper-emblem.png" alt="" width={29} height={33} /> NIPER-Raebareli Alumni Association</span></div></footer>
     </>
   );
 }

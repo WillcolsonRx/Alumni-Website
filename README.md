@@ -59,20 +59,8 @@ Once Vercel assigns the production URL, set `VERCEL_ORIGIN` under the top-level
 then redeploy the Worker. Verify status lookup from the Vercel production
 domain. Use the Cloudflare URL for registration until that check passes.
 
-## Registration receipt email
-
-The Worker sends a receipt through Gmail SMTP over TLS on port 465 using
-`alumni@niperrbl.ac.in`. The receipt includes the private status reference and
-explains that staff payment verification is pending.
-
-Create an app password in the Google account for that mailbox, then save it as
-the Worker secret `GMAIL_SMTP_APP_PASSWORD` in Cloudflare, or run:
-
-```sh
-npx wrangler secret put GMAIL_SMTP_APP_PASSWORD
-```
-
-Registrations are saved even if email is disabled or SMTP fails.
+Applicants receive their private reference on the confirmation screen and use
+it to check their payment verification status on the registration site.
 
 ## Staff portal
 

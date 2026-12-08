@@ -52,15 +52,10 @@ export default {
         });
       }
 
-      if (request.method === "POST" && ["/review", "/fee-receipt"].includes(url.pathname)) {
+      if (request.method === "POST" && url.pathname === "/review") {
         if (request.headers.get("Origin") !== url.origin) return response("Invalid request origin.", 403);
         const form = await request.formData();
         const reference = form.get("reference");
-        if (url.pathname === "/fee-receipt") {
-          if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference)) return response("Invalid reference.", 400);
-          const sent = await env.FEE_RECEIPTS.sendVerified(reference).catch(() => false);
-          return response(null, 303, { Location: sent ? "/?notice=receipt-sent" : "/?notice=receipt-failed" });
-        }
         const status = form.get("status");
         if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference) ||
             !["verified", "declined"].includes(status) || form.get("confirm") !== "on") {
@@ -69,10 +64,6 @@ export default {
         const result = await db.prepare(
           "UPDATE registrations SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE reference = ? AND status = 'pending'",
         ).bind(status, reference).run();
-        if (result.meta.changes === 1 && status === "verified") {
-          const sent = await env.FEE_RECEIPTS.sendVerified(reference).catch(() => false);
-          return response(null, 303, { Location: sent ? "/?notice=verified-sent" : "/?notice=verified-failed" });
-        }
         return response(null, 303, {
           Location: result.meta.changes === 1 ? "/?notice=saved" : "/?notice=unchanged",
         });

@@ -1,6 +1,3 @@
-import { WorkerEntrypoint } from "cloudflare:workers";
-import { connect } from "cloudflare:sockets";
-import { sendGmailReceipt } from "./smtp.mjs";
 import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES, REFERENCE_PATTERN } from "../lib/registration.mjs";
 
 const statuses = {
@@ -50,36 +47,6 @@ function imageType(bytes) {
   if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
   if (startsWith([0xff, 0xd8, 0xff])) return "jpeg";
   return null;
-}
-
-async function sendReceipt(env, reference, status) {
-  const password = env.GMAIL_SMTP_APP_PASSWORD?.replace(/\s/g, "");
-  if (!password) throw new Error("SMTP password unavailable");
-
-  const candidate = await env.REGISTRATIONS.withSession("first-primary")
-    .prepare("SELECT * FROM registrations WHERE reference = ? AND status = ?")
-    .bind(reference, status).first();
-  if (!candidate) throw new Error("Registration unavailable for receipt");
-  const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
-  void socket.closed.catch(() => {});
-  await sendGmailReceipt(socket, {
-    email: candidate.email, name: candidate.name, password, reference, candidate,
-    fee: `₹${(candidate.amount_paise / 100).toLocaleString("en-IN")}`,
-    statusUrl: `${env.VERCEL_ORIGIN || "https://niper-raebareli-alumni.niper-raebareli-alumni.workers.dev"}/#membership`,
-  });
-}
-
-export class FeeReceipts extends WorkerEntrypoint {
-  async sendVerified(reference) {
-    if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference)) return false;
-    try {
-      await sendReceipt(this.env, reference, "verified");
-      return true;
-    } catch {
-      console.error("Verified fee receipt email failed");
-      return false;
-    }
-  }
 }
 
 async function register(data, env, ctx) {
@@ -181,7 +148,6 @@ async function register(data, env, ctx) {
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
     gender, photoKey, department, enrollment, admissionYear, thesis).run();
   if (result.meta.changes === 1) {
-    ctx.waitUntil(sendReceipt(env, reference, "pending").catch(() => console.error("Registration receipt email failed")));
     return response(statuses.pending, 201, { reference });
   }
 

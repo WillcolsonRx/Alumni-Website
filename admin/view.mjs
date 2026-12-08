@@ -42,10 +42,7 @@ function registration(row) {
           <button name="status" value="declined" class="secondary">Decline</button>
         </div>
       </form>` : ""}
-      ${row.status === "verified" ? `<form method="post" action="/fee-receipt" class="review">
-        <input type="hidden" name="reference" value="${reference}">
-        <button class="secondary">Send fee receipt</button>
-      </form>` : ""}</details></td>
+    </details></td>
   </tr>`;
 }
 
@@ -79,10 +76,6 @@ summary{cursor:pointer;color:var(--blue);font-weight:650}.review{margin-top:10px
 </style></head>
 <body><header>NIPER Raebareli Alumni Association · Staff portal</header>
 <main><h1>Alumni registrations</h1><p>Track submissions and review payments against the association’s bank records.</p>
-${notice === "verified-sent" ? '<p class="notice" role="status">Payment verified and fee receipt sent.</p>' : ""}
-${notice === "verified-failed" ? '<p class="notice" role="status">Payment verified. Email sending failed. Use Send fee receipt to retry.</p>' : ""}
-${notice === "receipt-sent" ? '<p class="notice" role="status">Fee receipt sent.</p>' : ""}
-${notice === "receipt-failed" ? '<p class="notice" role="status">Fee receipt could not be sent. Check that the registration is verified and try again.</p>' : ""}
 ${notice === "saved" ? '<p class="notice" role="status">Review saved. The applicant can see the updated status.</p>' : ""}
 ${notice === "unchanged" ? '<p class="notice" role="status">This registration is no longer pending or could not be found.</p>' : ""}
 <nav class="stats" aria-label="Filter by status">${stats.map(([status, label, count]) =>
