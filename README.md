@@ -62,6 +62,14 @@ domain. Use the Cloudflare URL for registration until that check passes.
 Applicants receive their private reference on the confirmation screen and use
 it to check their payment verification status on the registration site.
 
+## Staff registration alerts
+
+Set the Gmail app password for the association's staff mailbox as the public
+registration Worker's `STAFF_GMAIL_APP_PASSWORD` secret. The Worker sends an
+alert to the staff mailbox after it saves a new registration. The alert contains
+the reference and staff portal link. Applicants receive their reference on the
+website. A failed alert does not prevent the registration from being saved.
+
 ## Staff portal
 
 The staff dashboard is a separate Cloudflare Worker in `admin/`. It uses the

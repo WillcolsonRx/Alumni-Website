@@ -1,3 +1,5 @@
+import { connect } from "cloudflare:sockets";
+import { sendStaffAlert } from "./staff-alert.mjs";
 import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES, REFERENCE_PATTERN } from "../lib/registration.mjs";
 
 const statuses = {
@@ -47,6 +49,12 @@ function imageType(bytes) {
   if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
   if (startsWith([0xff, 0xd8, 0xff])) return "jpeg";
   return null;
+}
+
+async function notifyStaff(password, reference) {
+  const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
+  void socket.closed.catch(() => {});
+  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference });
 }
 
 async function register(data, env, ctx) {
@@ -148,6 +156,10 @@ async function register(data, env, ctx) {
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
     gender, photoKey, department, enrollment, admissionYear, thesis).run();
   if (result.meta.changes === 1) {
+    if (env.STAFF_GMAIL_APP_PASSWORD) {
+      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, reference)
+        .catch(() => console.error("Staff registration alert failed")));
+    }
     return response(statuses.pending, 201, { reference });
   }
 
