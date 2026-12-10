@@ -51,10 +51,10 @@ function imageType(bytes) {
   return null;
 }
 
-async function notifyStaff(password, reference) {
+async function notifyStaff(password, { reference, name, email }) {
   const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
   void socket.closed.catch(() => {});
-  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference });
+  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference, name, email });
 }
 
 async function register(data, env, ctx) {
@@ -157,7 +157,7 @@ async function register(data, env, ctx) {
     gender, photoKey, department, enrollment, admissionYear, thesis).run();
   if (result.meta.changes === 1) {
     if (env.STAFF_GMAIL_APP_PASSWORD) {
-      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, reference)
+      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, { reference, name, email })
         .catch(() => console.error("Staff registration alert failed")));
     }
     return response(statuses.pending, 201, { reference });

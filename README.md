@@ -67,7 +67,8 @@ it to check their payment verification status on the registration site.
 Set the Gmail app password for the association's staff mailbox as the public
 registration Worker's `STAFF_GMAIL_APP_PASSWORD` secret. The Worker sends an
 alert to the staff mailbox after it saves a new registration. The alert contains
-the reference and staff portal link. Applicants receive their reference on the
+the applicant’s name and email, the reference, and a staff portal link. For
+standard email addresses, Reply targets the applicant. Applicants receive their reference on the
 website. A failed alert does not prevent the registration from being saved.
 
 ## Staff portal
