@@ -79,6 +79,15 @@ function registration(row) {
           <button class="button" name="status" value="verified">Verify payment</button>
         </div>
       </form>` : ""}
+      <details class="delete-options">
+        <summary>Delete registration</summary>
+        <form method="post" action="/delete" class="delete-form">
+          <input type="hidden" name="reference" value="${reference}">
+          <p>This permanently deletes the registration and its uploaded files.</p>
+          <label><input type="checkbox" name="confirm" required> I confirm the permanent deletion.</label>
+          <button class="button secondary danger">Delete permanently</button>
+        </form>
+      </details>
     </div>
   </details>`;
 }
@@ -91,6 +100,9 @@ export function dashboard({ rows, counts, filter, query, page, hasNext, notice }
     ([status, label]) => [status, label, totals.get(status) ?? 0],
   )];
   const noticeText = {
+    deleted: "Registration and uploaded files deleted.",
+    "delete-missing": "The registration was already removed or could not be found.",
+    "delete-failed": "Deletion did not finish. The registration is still listed. Try again to complete cleanup.",
     saved: "Review saved. The applicant can see the updated status.",
     unchanged: "This registration is no longer pending or could not be found.",
   };

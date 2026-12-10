@@ -85,6 +85,10 @@ dd { margin-top: 2px; overflow-wrap: anywhere; }
 .review { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; }
 .review label { display: flex; align-items: flex-start; gap: 5px; }
 .review input[type=checkbox] { accent-color: var(--accent); }
+.delete-options { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+.delete-options > summary { display: inline-block; color: #8c3737; font-weight: 650; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+.delete-form { display: grid; justify-items: start; gap: 9px; margin-top: 7px; }
+.delete-form p { color: var(--dim); }
 .notice, .empty { padding: 14px 20px; }
 .notice { background: #e6f2f1; border-radius: 8px; margin-bottom: 16px; }
 .empty { border-top: 1px solid var(--line); color: var(--dim); min-height: 85px; }

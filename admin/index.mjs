@@ -27,6 +27,24 @@ async function authenticated(request, env) {
   return crypto.subtle.timingSafeEqual(supplied, required);
 }
 
+async function deleteRegistration(db, bucket, reference) {
+  const row = await db.prepare(
+    "SELECT screenshot_key, profile_photo_key FROM registrations WHERE reference = ?",
+  ).bind(reference).first();
+  if (!row) return "delete-missing";
+
+  const { screenshot_key: screenshot, profile_photo_key: photo } = row;
+  if (!screenshot.startsWith("payments/") || (photo && !photo.startsWith("profiles/"))) {
+    throw new Error("Unexpected registration attachment key");
+  }
+  // Keep the row and its attachment keys available for retry until R2 deletion succeeds.
+  await bucket.delete(photo ? [screenshot, photo] : [screenshot]);
+  const result = await db.prepare(
+    "DELETE FROM registrations WHERE reference = ? AND screenshot_key = ? AND profile_photo_key IS ?",
+  ).bind(reference, screenshot, photo).run();
+  return result.meta.changes === 1 ? "deleted" : "delete-missing";
+}
+
 export default {
   async fetch(request, env) {
     if (!await authenticated(request, env)) {
@@ -52,15 +70,27 @@ export default {
         });
       }
 
-      if (request.method === "POST" && url.pathname === "/review") {
+      if (request.method === "POST" && ["/review", "/delete"].includes(url.pathname)) {
         if (request.headers.get("Origin") !== url.origin) return response("Invalid request origin.", 403);
         const form = await request.formData();
         const reference = form.get("reference");
-        const status = form.get("status");
         if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference) ||
-            !["verified", "declined"].includes(status) || form.get("confirm") !== "on") {
-          return response("Invalid review decision.", 400);
+            form.get("confirm") !== "on") {
+          return response("Invalid reference or missing confirmation.", 400);
         }
+
+        if (url.pathname === "/delete") {
+          try {
+            const notice = await deleteRegistration(db, env.SCREENSHOTS, reference);
+            return response(null, 303, { Location: `/?notice=${notice}` });
+          } catch {
+            console.error("Registration deletion failed");
+            return response(null, 303, { Location: "/?notice=delete-failed" });
+          }
+        }
+
+        const status = form.get("status");
+        if (!["verified", "declined"].includes(status)) return response("Invalid review decision.", 400);
         const result = await db.prepare(
           "UPDATE registrations SET status = ?, reviewed_at = CURRENT_TIMESTAMP WHERE reference = ? AND status = 'pending'",
         ).bind(status, reference).run();
