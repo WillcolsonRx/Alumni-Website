@@ -1,3 +1,8 @@
+import { registrationPdf } from "./registration-pdf.mjs";
+import bold from "./fonts/NotoSans-Bold.ttf";
+import latin from "./fonts/NotoSans-Regular.ttf";
+import devanagari from "./fonts/NotoSansDevanagari-Regular.ttf";
+import logo from "../public/institute/niper-emblem.png";
 import { dashboard } from "./view.mjs";
 
 import { REFERENCE_PATTERN } from "../lib/registration.mjs";
@@ -56,6 +61,17 @@ export default {
     const url = new URL(request.url);
     const db = env.REGISTRATIONS.withSession("first-primary");
     try {
+      const pdf = url.pathname.match(/^\/pdf\/([a-z0-9]+)$/);
+      if (request.method === "GET" && pdf && REFERENCE_PATTERN.test(pdf[1])) {
+        const row = await db.prepare("SELECT * FROM registrations WHERE reference = ?").bind(pdf[1]).first();
+        if (!row) return response("Registration unavailable.", 404);
+        const bytes = await registrationPdf(row, env.SCREENSHOTS, { latin, devanagari, bold, logo });
+        return response(bytes, 200, {
+          "Content-Type": "application/pdf",
+          "Content-Disposition": `attachment; filename="niper-registration-${pdf[1]}.pdf"`,
+        });
+      }
+
       const proof = url.pathname.match(/^\/(proof|photo)\/([a-z0-9]+)$/);
       if (request.method === "GET" && proof && REFERENCE_PATTERN.test(proof[2])) {
         const row = await db.prepare("SELECT screenshot_key, profile_photo_key FROM registrations WHERE reference = ?")

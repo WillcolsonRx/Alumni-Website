@@ -3,6 +3,8 @@
   "account_id": "c4a7d1ab3e6e09de3151b1df9815d6d3",
   "main": "index.mjs",
   "compatibility_date": "2026-11-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "rules": [{ "type": "Data", "globs": ["**/*.ttf", "**/*.png"], "fallthrough": true }],
   "workers_dev": true,
   "preview_urls": false,
   "d1_databases": [{

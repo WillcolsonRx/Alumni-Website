@@ -78,6 +78,9 @@ dt { color: var(--dim); font-size: 12px; }
 dd { margin-top: 2px; overflow-wrap: anywhere; }
 .wide { grid-column: 1 / -1; }
 .documents { margin-top: 12px; }
+.document-heading { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.document-heading h3 { margin: 0; }
+.pdf-download { text-decoration: none; }
 .attachments { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .attachment { display: flex; align-items: center; gap: 9px; text-decoration: none; }
 .attachment:hover strong { text-decoration: underline; }

@@ -65,7 +65,10 @@ function registration(row) {
           field("Submitted", showDate(row.submitted_at)), field("Reviewed", showDate(row.reviewed_at)),
         ])}
       </div>
-      <section class="detail-card documents"><h3>Attachments</h3>
+      <section class="detail-card documents">
+        <div class="document-heading"><h3>Attachments</h3>
+          <a class="button secondary pdf-download" href="/pdf/${reference}">Download PDF</a>
+        </div>
         <div class="attachments">
           ${row.has_profile_photo ? attachment("Profile photo", `/photo/${reference}`) : '<p class="muted">Profile photo · —</p>'}
           ${attachment("Payment screenshot", `/proof/${reference}`)}
