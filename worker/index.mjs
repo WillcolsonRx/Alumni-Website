@@ -51,10 +51,10 @@ function imageType(bytes) {
   return null;
 }
 
-async function notifyStaff(password, { reference, name, email }) {
+async function notifyStaff(password, { reference, name, email, registrationId }) {
   const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
   void socket.closed.catch(() => {});
-  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference, name, email });
+  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference, name, email, registrationId });
 }
 
 async function register(data, env, ctx) {
@@ -108,10 +108,10 @@ async function register(data, env, ctx) {
 
   const db = env.REGISTRATIONS.withSession("first-primary");
   const findExisting = () => db.prepare(
-    "SELECT status FROM registrations WHERE reference = ? AND email = ? AND transaction_reference = ?",
+    "SELECT status, registration_id FROM registrations WHERE reference = ? AND email = ? AND transaction_reference = ?",
   ).bind(reference, email, transaction).first();
   const existing = await findExisting();
-  if (existing) return response(statuses[existing.status], 200, { reference });
+  if (existing) return response(statuses[existing.status], 200, { reference, registrationId: existing.registration_id });
 
   const submittedGender = field(data, "gender");
   const gender = submittedGender === "Man" ? "Male" : submittedGender === "Woman" ? "Female" : submittedGender;
@@ -156,16 +156,18 @@ async function register(data, env, ctx) {
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
     gender, photoKey, department, enrollment, admissionYear).run();
   if (result.meta.changes === 1) {
+    const saved = await findExisting();
+    const registrationId = saved?.registration_id;
     if (env.STAFF_GMAIL_APP_PASSWORD) {
-      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, { reference, name, email })
+      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, { reference, name, email, registrationId })
         .catch(() => console.error("Staff registration alert failed")));
     }
-    return response(statuses.pending, 201, { reference });
+    return response(statuses.pending, 201, { reference, registrationId });
   }
 
   ctx.waitUntil(cleanUploads());
   const existingAfterInsert = await findExisting();
-  if (existingAfterInsert) return response(statuses[existingAfterInsert.status], 200, { reference });
+  if (existingAfterInsert) return response(statuses[existingAfterInsert.status], 200, { reference, registrationId: existingAfterInsert.registration_id });
   if (await db.prepare("SELECT 1 FROM registrations WHERE reference = ?").bind(reference).first()) {
     return response("Please try submitting again to generate a new reference.", 409, { retryReference: true });
   }
@@ -197,8 +199,8 @@ const worker = {
       const reference = field(form, "reference").toLowerCase();
       if (!REFERENCE_PATTERN.test(reference)) return response("Enter your 8-character private reference or your original 32-character reference.", 400);
       const row = await env.REGISTRATIONS.withSession("first-primary")
-        .prepare("SELECT status FROM registrations WHERE reference = ?").bind(reference).first();
-      return row ? response(statuses[row.status]) : response("No registration matches that reference.", 404);
+        .prepare("SELECT status, registration_id FROM registrations WHERE reference = ?").bind(reference).first();
+      return row ? response(statuses[row.status], 200, { registrationId: row.registration_id }) : response("No registration matches that reference.", 404);
     } catch {
       console.error("Registration service operation failed");
       return response("The registration service is temporarily unavailable. Please try again.", 503);

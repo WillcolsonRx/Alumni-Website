@@ -116,7 +116,7 @@ export async function registrationPdf(row, bucket, assets) {
         ["Industry or sector", row.industry], ["LinkedIn profile URL", row.linkedin_url],
       ]],
       ["Payment details", [
-        ["Transaction reference (UTR)", row.transaction_reference],
+        ["Transaction reference (UTR)", row.transaction_reference], ["Private status code", reference],
         ["Submitted", ist(row.submitted_at)], ["Reviewed", ist(row.reviewed_at)],
       ]],
     ],
@@ -181,8 +181,8 @@ export async function registrationPdf(row, bucket, assets) {
   page.drawRectangle({ x: margin, y: bandY, width: contentWidth, height: 44, color: pale });
   label("Fee amount", margin + 12, bandY + 29);
   write("₹" + money.format(row.amount_paise / 100), margin + 12, bandY + 10, 15, teal);
-  label("Registration reference", margin + 132, bandY + 29);
-  write(reference, margin + 132, bandY + 12, 10);
+  label("Registration ID", margin + 132, bandY + 29);
+  write(row.registration_id ?? reference, margin + 132, bandY + 12, 10);
   label("Payment status", margin + 352, bandY + 29);
   write(status, margin + 352, bandY + 12, 10);
 

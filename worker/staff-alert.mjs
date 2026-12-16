@@ -21,7 +21,7 @@ function encodeSubject(subject) {
   return words.join("\r\n ");
 }
 
-export async function sendStaffAlert(socket, { password, reference, name, email }) {
+export async function sendStaffAlert(socket, { password, reference, name, email, registrationId }) {
   const timeout = setTimeout(() => {
     void socket.close().catch(() => {});
   }, 15000);
@@ -70,7 +70,8 @@ export async function sendStaffAlert(socket, { password, reference, name, email 
       "",
       `Alumnus: ${name}`,
       `Email: ${email}`,
-      `Registration reference: ${displayReference(reference)}`,
+      `Registration ID: ${registrationId ?? "Unavailable"}`,
+      `Private status code: ${displayReference(reference)}`,
       "Payment status: Pending staff verification",
       "",
       "Review the application and its payment evidence in the staff portal:",

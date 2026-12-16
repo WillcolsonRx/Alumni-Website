@@ -40,7 +40,7 @@ function registration(row) {
         <span><strong>${escape(row.name)}</strong><small>${escape(row.email)}</small></span>
       </span>
       <span class="academic-summary">${escape(row.programme)}<small>Class of ${escape(row.graduation_year)}</small></span>
-      <span class="fee-summary"><strong>${amount}</strong><small><code>${escape(code)}</code></small></span>
+      <span class="fee-summary"><strong>${amount}</strong><small><code>${escape(row.registration_id ?? code)}</code></small></span>
       <span class="record-status"><span class="badge ${escape(row.status)}">${status}</span></span>
       <span class="record-toggle"><span class="expand-label">View details</span><span class="collapse-label">Close details</span><span class="chevron" aria-hidden="true"></span></span>
     </summary>
@@ -60,7 +60,7 @@ function registration(row) {
           field("Industry or sector", row.industry), field("LinkedIn profile URL", row.linkedin_url, true),
         ])}
         ${section("Payment and registration", [
-          field("Registration reference", code), field("Payment amount", amount),
+          field("Registration ID", row.registration_id), field("Private status code", code), field("Payment amount", amount),
           field("Transaction reference (UTR)", row.transaction_reference), field("Status", status),
           field("Submitted", showDate(row.submitted_at)), field("Reviewed", showDate(row.reviewed_at)),
         ])}
@@ -126,12 +126,12 @@ export function dashboard({ rows, counts, filter, query, page, hasNext, notice }
       <form class="search" method="get" action="/">
         <input type="hidden" name="status" value="${escape(filter)}">
         <label class="sr-only" for="registration-search">Search registrations</label>
-        <input id="registration-search" type="search" name="q" value="${escape(query)}" maxlength="120" placeholder="Name, email, UTR or reference">
+        <input id="registration-search" type="search" name="q" value="${escape(query)}" maxlength="120" placeholder="Name, email, UTR or ID">
         <button class="button secondary">Search</button>
         ${query ? `<a href="/?status=${escape(filter)}">Clear</a>` : ""}
       </form>
     </div>
-    ${rows.length ? `<div class="record-row column-head" aria-hidden="true"><span>Alumnus</span><span>Programme</span><span>Fee / reference</span><span>Status</span><span></span></div>${rows.map(registration).join("")}`
+    ${rows.length ? `<div class="record-row column-head" aria-hidden="true"><span>Alumnus</span><span>Programme</span><span>Fee / ID</span><span>Status</span><span></span></div>${rows.map(registration).join("")}`
       : '<div class="empty">No registrations match the current filters.</div>'}
     ${page > 1 || hasNext ? `<nav class="pagination" aria-label="Registration pages">
       ${page > 1 ? `<a href="${link(filter, page - 1)}">← Previous</a>` : "<span></span>"}
