@@ -113,15 +113,15 @@ async function register(data, env, ctx) {
   const existing = await findExisting();
   if (existing) return response(statuses[existing.status], 200, { reference });
 
-  const gender = field(data, "gender");
+  const submittedGender = field(data, "gender");
+  const gender = submittedGender === "Man" ? "Male" : submittedGender === "Woman" ? "Female" : submittedGender;
   const department = field(data, "department");
   const enrollment = field(data, "enrollment_number");
   const admissionYear = Number(field(data, "admission_year"));
-  const thesis = field(data, "thesis_title");
   const photo = data.get("profile_photo");
   if (!GENDER_OPTIONS.includes(gender) || !department || department.length > 120 ||
       !enrollment || enrollment.length > 80 || !Number.isInteger(admissionYear) ||
-      admissionYear < 2008 || admissionYear > year || !thesis || thesis.length > 500) {
+      admissionYear < 2008 || admissionYear > year) {
     return response("Check your gender and NIPER academic details. Admission year must be on or before graduation year.", 400);
   }
   if (!(photo instanceof File) || !photo.size || photo.size > MAX_PROFILE_PHOTO_BYTES) {
@@ -150,11 +150,11 @@ async function register(data, env, ctx) {
     INSERT INTO registrations
       (reference, name, email, programme, graduation_year, amount_paise, transaction_reference, screenshot_key,
        phone, city, country, employer, job_title, linkedin_url, industry,
-       gender, profile_photo_key, department, enrollment_number, admission_year, thesis_title)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+       gender, profile_photo_key, department, enrollment_number, admission_year)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
   `).bind(reference, name, email, programme, year, FEE_RUPEES * 100, transaction, key,
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
-    gender, photoKey, department, enrollment, admissionYear, thesis).run();
+    gender, photoKey, department, enrollment, admissionYear).run();
   if (result.meta.changes === 1) {
     if (env.STAFF_GMAIL_APP_PASSWORD) {
       ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, { reference, name, email })

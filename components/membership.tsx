@@ -2,11 +2,19 @@
 
 import { startTransition, useActionState, useRef, useState } from "react";
 import Image from "next/image";
+import { getCountries, getCountryCallingCode } from "libphonenumber-js/min";
 import { ArrowRight } from "lucide-react";
 import { createReference, displayReference, FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES } from "@/lib/registration.mjs";
 import { Button } from "@/components/ui/button";
 
 const steps = ["Personal", "Academic", "Professional", "Payment"];
+
+const regionNames = new Intl.DisplayNames("en", { type: "region" });
+const dialingCodes = getCountries().map((country) => ({
+  country,
+  name: regionNames.of(country) ?? country,
+  code: `+${getCountryCallingCode(country)}`,
+})).sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 type Result = { message: string; reference?: string; retryReference?: boolean };
 
@@ -88,6 +96,10 @@ export function Membership() {
             return;
           }
           const data = new FormData(form);
+          const region = data.get("dialing_region");
+          const dialingCode = dialingCodes.find(({ country }) => country === region)?.code;
+          data.set("phone", `${dialingCode ?? ""} ${data.get("phone") ?? ""}`.trim());
+          data.delete("dialing_region");
           startTransition(() => submit(data));
         }} noValidate>
           <h3>Alumni registration</h3>
@@ -105,7 +117,12 @@ export function Membership() {
               <div className="form-fields">
               <label>Full name<input name="name" autoComplete="name" minLength={2} maxLength={120} required /></label>
               <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-              <label>Phone number (with country code)<input name="phone" type="tel" autoComplete="tel" maxLength={32} placeholder="+91 98765 43210" required /></label>
+              <div className="phone-fields form-wide">
+                <label>Country calling code<select name="dialing_region" defaultValue="IN" autoComplete="tel-country-code" required>
+                  {dialingCodes.map(({ country, name, code }) => <option key={country} value={country}>{name} ({code})</option>)}
+                </select></label>
+                <label>Phone number<input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{4,14}" maxLength={14} placeholder="9876543210" title="Enter the phone number using digits only." required /></label>
+              </div>
               <label>Gender<select name="gender" defaultValue="" required>
                 <option value="" disabled>Select an option</option>
                 {GENDER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
@@ -127,7 +144,6 @@ export function Membership() {
               <label>NIPER enrollment or roll number<input name="enrollment_number" maxLength={80} required /></label>
               <label>Year of admission<input name="admission_year" type="number" min={2008} required /></label>
               <label>Graduation year<input name="year" type="number" min={2008} required /></label>
-              <label className="form-wide">Thesis or dissertation title<textarea name="thesis_title" rows={2} maxLength={500} required /></label>
               </div>
             </div>
             <div hidden={step !== 2} data-step="2">
