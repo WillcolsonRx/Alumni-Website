@@ -78,6 +78,13 @@ export function Membership() {
         <form className="application-form" method="post" action="/api/registrations" encType="multipart/form-data" onSubmit={(event) => {
           event.preventDefault();
           const form = event.currentTarget;
+          const firstName = form.elements.namedItem("first_name") as HTMLInputElement;
+          const middleName = form.elements.namedItem("middle_name") as HTMLInputElement;
+          const lastName = form.elements.namedItem("last_name") as HTMLInputElement;
+          const name = [firstName.value, middleName.value, lastName.value].map((part) => part.trim()).filter(Boolean).join(" ");
+          firstName.setCustomValidity(firstName.value.trim() ? "" : "Enter your first name.");
+          lastName.setCustomValidity(!lastName.value.trim() ? "Enter your last name." :
+            name.length > 120 ? "Keep your full name to 120 characters or fewer." : "");
           const controls = Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
             step === steps.length - 1 ? "[data-step] :is(input, select, textarea)" : `[data-step="${step}"] :is(input, select, textarea)`,
           ));
@@ -96,6 +103,10 @@ export function Membership() {
             return;
           }
           const data = new FormData(form);
+          data.set("name", name);
+          data.delete("first_name");
+          data.delete("middle_name");
+          data.delete("last_name");
           const region = data.get("dialing_region");
           const dialingCode = dialingCodes.find(({ country }) => country === region)?.code;
           data.set("phone", `${dialingCode ?? ""} ${data.get("phone") ?? ""}`.trim());
@@ -115,14 +126,21 @@ export function Membership() {
             <input type="hidden" name="amount" value={FEE_RUPEES} />
             <div hidden={step !== 0} data-step="0">
               <div className="form-fields">
-              <label>Full name<input name="name" autoComplete="name" minLength={2} maxLength={120} required /></label>
-              <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-              <div className="phone-fields form-wide">
-                <label>Country calling code<select name="dialing_region" defaultValue="IN" autoComplete="tel-country-code" required>
-                  {dialingCodes.map(({ country, name, code }) => <option key={country} value={country}>{name} ({code})</option>)}
-                </select></label>
-                <label>Phone number<input name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{4,14}" maxLength={14} placeholder="9876543210" title="Enter the phone number using digits only." required /></label>
+              <div className="name-fields form-wide">
+                <label>First name<input name="first_name" autoComplete="given-name" maxLength={120} required /></label>
+                <label><span>Middle name <span className="optional">(optional)</span></span><input name="middle_name" autoComplete="additional-name" maxLength={120} /></label>
+                <label>Last name<input name="last_name" autoComplete="family-name" maxLength={120} required /></label>
               </div>
+              <label>Email address<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
+              <fieldset className="phone-field">
+                <legend>Phone number</legend>
+                <div className="phone-control">
+                  <select aria-label="Country calling code" name="dialing_region" defaultValue="IN" autoComplete="tel-country-code" required>
+                    {dialingCodes.map(({ country, name, code }) => <option key={country} value={country}>{code} {name}</option>)}
+                  </select>
+                  <input aria-label="Phone number without country code" name="phone" type="tel" inputMode="numeric" autoComplete="tel-national" pattern="[0-9]{4,14}" maxLength={14} placeholder="9876543210" title="Enter the phone number using digits only." required />
+                </div>
+              </fieldset>
               <label>Gender<select name="gender" defaultValue="" required>
                 <option value="" disabled>Select an option</option>
                 {GENDER_OPTIONS.map((option) => <option key={option}>{option}</option>)}
