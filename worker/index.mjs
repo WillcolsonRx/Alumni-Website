@@ -1,4 +1,5 @@
 import { connect } from "cloudflare:sockets";
+import { sendApplicantConfirmation, canSendApplicantConfirmation } from "./applicant-confirmation.mjs";
 import { sendStaffAlert } from "./staff-alert.mjs";
 import { FEE_LABEL, FEE_RUPEES, GENDER_OPTIONS, MAX_PROFILE_PHOTO_BYTES, MAX_SCREENSHOT_BYTES, REFERENCE_PATTERN } from "../lib/registration.mjs";
 
@@ -51,10 +52,20 @@ function imageType(bytes) {
   return null;
 }
 
-async function notifyStaff(password, { reference, name, email, registrationId }) {
+function gmailSocket() {
   const socket = connect({ hostname: "smtp.gmail.com", port: 465 }, { secureTransport: "on" });
   void socket.closed.catch(() => {});
-  await sendStaffAlert(socket, { password: password.replace(/\s/g, ""), reference, name, email, registrationId });
+  return socket;
+}
+
+async function notifyStaff(details) {
+  await sendStaffAlert(gmailSocket(), details);
+}
+
+async function confirmApplicant(env, details) {
+  if (!canSendApplicantConfirmation(details.email)) throw new Error("Unsupported recipient address");
+  const pdf = await env.REGISTRATION_DOCUMENTS.pendingPdf(details.reference);
+  await sendApplicantConfirmation(gmailSocket(), { ...details, pdf });
 }
 
 async function register(data, env, ctx) {
@@ -159,8 +170,11 @@ async function register(data, env, ctx) {
     const saved = await findExisting();
     const registrationId = saved?.registration_id;
     if (env.STAFF_GMAIL_APP_PASSWORD) {
-      ctx.waitUntil(notifyStaff(env.STAFF_GMAIL_APP_PASSWORD, { reference, name, email, registrationId })
+      const details = { password: env.STAFF_GMAIL_APP_PASSWORD.replace(/\s/g, ""), reference, name, email, registrationId };
+      ctx.waitUntil(notifyStaff(details)
         .catch(() => console.error("Staff registration alert failed")));
+      ctx.waitUntil(confirmApplicant(env, details)
+        .catch(() => console.error("Applicant registration confirmation failed")));
     }
     return response(statuses.pending, 201, { reference, registrationId });
   }

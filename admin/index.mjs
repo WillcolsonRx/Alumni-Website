@@ -1,3 +1,4 @@
+import { WorkerEntrypoint } from "cloudflare:workers";
 import { registrationPdf } from "./registration-pdf.mjs";
 import bold from "./fonts/NotoSans-Bold.ttf";
 import latin from "./fonts/NotoSans-Regular.ttf";
@@ -50,6 +51,18 @@ async function deleteRegistration(db, bucket, reference) {
   return result.meta.changes === 1 ? "deleted" : "delete-missing";
 }
 
+const pdfAssets = { latin, devanagari, bold, logo };
+
+export class RegistrationDocuments extends WorkerEntrypoint {
+  async pendingPdf(reference) {
+    if (typeof reference !== "string" || !REFERENCE_PATTERN.test(reference)) throw new Error("Invalid registration reference");
+    const row = await this.env.REGISTRATIONS.withSession("first-primary")
+      .prepare("SELECT * FROM registrations WHERE reference = ?").bind(reference).first();
+    if (!row) throw new Error("Registration unavailable");
+    return registrationPdf({ ...row, status: "pending", reviewed_at: null }, this.env.SCREENSHOTS, pdfAssets);
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (!await authenticated(request, env)) {
@@ -65,7 +78,7 @@ export default {
       if (request.method === "GET" && pdf && REFERENCE_PATTERN.test(pdf[1])) {
         const row = await db.prepare("SELECT * FROM registrations WHERE reference = ?").bind(pdf[1]).first();
         if (!row) return response("Registration unavailable.", 404);
-        const bytes = await registrationPdf(row, env.SCREENSHOTS, { latin, devanagari, bold, logo });
+        const bytes = await registrationPdf(row, env.SCREENSHOTS, pdfAssets);
         return response(bytes, 200, {
           "Content-Type": "application/pdf",
           "Content-Disposition": `attachment; filename="niper-registration-${pdf[1]}.pdf"`,

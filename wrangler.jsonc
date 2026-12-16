@@ -13,6 +13,11 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "services": [{
+    "binding": "REGISTRATION_DOCUMENTS",
+    "service": "niper-raebareli-alumni-admin",
+    "entrypoint": "RegistrationDocuments"
+  }],
   "d1_databases": [{
     "binding": "REGISTRATIONS",
     "database_name": "niper-alumni-registrations",
