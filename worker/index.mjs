@@ -157,16 +157,16 @@ async function register(data, env, ctx) {
     throw new Error("Registration upload failed");
   }
   // Keep the object if the database outcome is unknown. A committed row may use it.
-  const result = await db.prepare(`
+  const inserted = await db.prepare(`
     INSERT INTO registrations
       (reference, name, email, programme, graduation_year, amount_paise, transaction_reference, screenshot_key,
        phone, city, country, employer, job_title, linkedin_url, industry,
        gender, profile_photo_key, department, enrollment_number, admission_year)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING reference
   `).bind(reference, name, email, programme, year, FEE_RUPEES * 100, transaction, key,
     phone, city, country, employer, jobTitle, linkedinUrl || null, industry || null,
-    gender, photoKey, department, enrollment, admissionYear).run();
-  if (result.meta.changes === 1) {
+    gender, photoKey, department, enrollment, admissionYear).first();
+  if (inserted) {
     const saved = await findExisting();
     const registrationId = saved?.registration_id;
     if (env.STAFF_GMAIL_APP_PASSWORD) {
