@@ -1,7 +1,7 @@
 import { displayReference } from "../lib/registration.mjs";
 import { base64, encodeSubject, sender, sendMail } from "./smtp.mjs";
 
-const staffCopy = "willcolson543@gmail.com";
+const staffCopy = "alumni@niperrbl.ac.in";
 
 export function canSendApplicantConfirmation(email) {
   return /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+$/i.test(email);
